@@ -24,7 +24,8 @@ def step(step_id):
 def test_action_metadata():
     assert ACTION["runs"]["using"] == "composite"
     assert set(ACTION["inputs"]) == {
-        "path", "fail-within-days", "warn-within-days", "data-file", "exclude", "all-files", "python-version"
+        "path", "fail-within-days", "warn-within-days", "data-file", "exclude", "exclude-from", "all-files",
+        "python-version",
     }  # fmt: skip
     assert ACTION["inputs"]["fail-within-days"]["default"] == "30"
     assert set(ACTION["outputs"]) == {"at-risk", "failing", "report-json"}
@@ -44,6 +45,7 @@ def run_scan_step(tmp_path, **inputs):
         "MPS_WARN_WITHIN": "90",
         "MPS_DATA": "",
         "MPS_EXCLUDE": "",
+        "MPS_EXCLUDE_FROM": "",
         "MPS_ALL_FILES": "false",
     }
     defaults.update(inputs)
@@ -90,3 +92,10 @@ def test_scan_step_passes_inputs_through(tmp_path):
     paths = {f["path"] for f in report["findings"]}
     assert not any("config/" in p or p.endswith(".ts") for p in paths)
     assert "sample_repo/docs/notes.md" in paths
+
+
+def test_scan_step_reads_exclude_from_file(tmp_path):
+    globs = tmp_path / "excludes.txt"
+    globs.write_text("# everything in the sample repo\nsample_repo\n", "utf-8")
+    proc, _, _ = run_scan_step(tmp_path, MPS_PATH="sample_repo", MPS_EXCLUDE_FROM=str(globs))
+    assert proc.returncode == 0, proc.stderr

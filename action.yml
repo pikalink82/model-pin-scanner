@@ -21,6 +21,9 @@ inputs:
   exclude:
     description: Glob patterns to skip, one per line.
     default: ""
+  exclude-from:
+    description: File of glob patterns to skip, one per line, relative to the workspace. Blank and comment lines are ignored.
+    default: ""
   all-files:
     description: Scan every text file (including Markdown), not just code and config.
     default: "false"
@@ -69,11 +72,13 @@ runs:
         MPS_WARN_WITHIN: ${{ inputs.warn-within-days }}
         MPS_DATA: ${{ inputs.data-file }}
         MPS_EXCLUDE: ${{ inputs.exclude }}
+        MPS_EXCLUDE_FROM: ${{ inputs.exclude-from }}
         MPS_ALL_FILES: ${{ inputs.all-files }}
       run: |
         args=("$MPS_PATH" --fail-within "$MPS_FAIL_WITHIN" --warn-within "$MPS_WARN_WITHIN")
         if [ -n "$MPS_DATA" ]; then args+=(--data "$MPS_DATA"); fi
         if [ "$MPS_ALL_FILES" = "true" ]; then args+=(--all-files); fi
+        if [ -n "$MPS_EXCLUDE_FROM" ]; then args+=(--exclude-from "$MPS_EXCLUDE_FROM"); fi
         while IFS= read -r pattern; do
           if [ -n "$pattern" ]; then args+=(--exclude "$pattern"); fi
         done <<< "$MPS_EXCLUDE"
