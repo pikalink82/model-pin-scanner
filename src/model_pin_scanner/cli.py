@@ -66,6 +66,13 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--warn-within", type=_non_negative, default=90, metavar="DAYS", help="warning window (default 90)")
     s.add_argument("--today", type=_date, help="pretend today is YYYY-MM-DD (default: the real date, UTC)")
     s.add_argument("--exclude", action="append", default=[], metavar="GLOB", help="skip paths matching GLOB")
+    s.add_argument(
+        "--exclude-from",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="read more exclude globs from FILE, one per line; blank lines and # comments are ignored",
+    )
     s.add_argument("--all-files", action="store_true", help="scan every text file, not just code and config")
     s.add_argument(
         "--github-annotations", action="store_true", help="also print GitHub Actions ::error/::warning lines to stderr"
@@ -108,6 +115,16 @@ def _emit(text: str, output: str | None) -> None:
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
 
 
+def _read_excludes(paths: Sequence[str]) -> list[str]:
+    globs: list[str] = []
+    for path in paths:
+        for line in Path(path).read_text("utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                globs.append(line)
+    return globs
+
+
 def _today(arg: dt.date | None) -> dt.date:
     return arg or dt.datetime.now(dt.UTC).date()
 
@@ -117,7 +134,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
     skip = [Path(args.data)] if args.data else []
     if args.output:
         skip.append(Path(args.output))
-    result = scan(args.path, db, excludes=args.exclude, all_files=args.all_files, skip=skip)
+    excludes = [*args.exclude, *_read_excludes(args.exclude_from)]
+    result = scan(args.path, db, excludes=excludes, all_files=args.all_files, skip=skip)
     report = build_report(result, db, _today(args.today), args.fail_within, args.warn_within)
     _emit(to_json(report) if args.format == "json" else to_markdown(report), args.output)
     if args.github_annotations:

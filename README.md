@@ -57,6 +57,7 @@ model-pin-scanner data
 | `--output FILE` | Write the report to FILE. |
 | `--data FILE` | Use your own deprecations file instead of the bundled one. |
 | `--exclude GLOB` | Skip matching paths (repeatable). Matches the path as reported or the path under the scan root. |
+| `--exclude-from FILE` | Read more `--exclude` globs from FILE, one per line. Blank lines and `#` comments are ignored. |
 | `--all-files` | Also scan Markdown, text and other files outside the default code and config set. |
 | `--today YYYY-MM-DD` | Evaluate days remaining as of this date (default: today in UTC). |
 | `--github-annotations` | Print `::error`/`::warning` lines to stderr for GitHub file annotations. |

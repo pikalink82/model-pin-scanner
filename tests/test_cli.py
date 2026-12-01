@@ -115,3 +115,19 @@ def test_regress_real_provider_without_key(capsys, monkeypatch):
 def test_module_entry_point():
     proc = subprocess.run([sys.executable, "-m", "model_pin_scanner", "--version"], capture_output=True, text=True)
     assert proc.returncode == 0 and "0.1.0" in proc.stdout
+
+
+def test_scan_exclude_from_file(tmp_path, capsys):
+    globs = tmp_path / "pin-excludes.txt"
+    globs.write_text("# vendored code\n\napp\n  config  \n", "utf-8")
+    code = main(["scan", SAMPLE, "--today", "2026-11-21", "--format", "json", "--exclude-from", str(globs)])
+    assert code == 0
+    paths = {f["path"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert paths
+    assert not any("/app/" in p or "/config/" in p for p in paths)
+
+
+def test_scan_exclude_from_missing_file_is_usage_error(tmp_path, capsys):
+    code = main(["scan", SAMPLE, "--exclude-from", str(tmp_path / "nope.txt")])
+    assert code == 2
+    assert "model-pin-scanner: error" in capsys.readouterr().err
