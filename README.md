@@ -63,7 +63,7 @@ model-pin-scanner data
 
 Exit codes: 0 fine, 1 threshold hit (or `regress --fail-on` triggered), 2 bad input (missing path, malformed data or golden file, missing API key).
 
-To silence one line, put `model-pin-scanner: ignore` on it.
+To silence one line, put `model-pin-scanner: ignore` on it. Where a trailing comment would break the line (JSON, a YAML block scalar), put `model-pin-scanner: ignore-next-line` alone in a comment on the line above instead.
 
 ### What gets matched
 

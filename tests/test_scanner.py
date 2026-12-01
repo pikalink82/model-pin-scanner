@@ -174,3 +174,19 @@ def test_scan_missing_path(db, tmp_path):
 )
 def test_finds_image_realtime_and_audio_ids(index, line, expected):
     assert models(line, index) == expected
+
+
+def test_ignore_next_line_marker(index):
+    text = "# model-pin-scanner: ignore-next-line\nA = 'gpt-5-2025-08-07'\nB = 'gpt-5-2025-08-07'\n"
+    found = find_in_text(text, index)
+    assert [m.line for m in found] == [3]
+
+
+def test_ignore_next_line_marker_works_in_other_comment_styles(index):
+    for comment in ("// model-pin-scanner: ignore-next-line", "<!-- model-pin-scanner: ignore-next-line -->"):
+        assert find_in_text(f"{comment}\nmodel: gpt-5-2025-08-07\n", index) == []
+
+
+def test_ignore_next_line_marker_on_a_code_line_only_silences_that_line(index):
+    text = "A = 'gpt-5-2025-08-07'  # model-pin-scanner: ignore-next-line\nB = 'gpt-5-2025-08-07'\n"
+    assert [m.line for m in find_in_text(text, index)] == [2]

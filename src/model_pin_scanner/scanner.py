@@ -12,6 +12,7 @@ from pathlib import Path
 from .deprecations import Deprecation, DeprecationDB
 
 IGNORE_MARKER = "model-pin-scanner: ignore"
+IGNORE_NEXT_MARKER = "model-pin-scanner: ignore-next-line"
 MAX_FILE_BYTES = 2_000_000
 
 DEFAULT_EXCLUDED_DIRS = frozenset(
@@ -148,7 +149,17 @@ def classify(model: str) -> str:
 
 def find_in_text(text: str, index: dict[str, Deprecation], path: str = "<text>") -> list[Match]:
     matches: list[Match] = []
+    skip_next = False
     for lineno, line in enumerate(text.splitlines(), start=1):
+        if skip_next:
+            skip_next = False
+            continue
+        if IGNORE_NEXT_MARKER in line:
+            # A line holding only the marker (usually a comment) silences the line after it,
+            # for formats where a trailing comment would break the value, such as JSON or YAML blocks.
+            skip_next = line.replace(IGNORE_NEXT_MARKER, "").strip(" \t#/*;-<>!") == ""
+            if skip_next:
+                continue
         if IGNORE_MARKER in line:
             continue
         for m in TOKEN_RE.finditer(line):
