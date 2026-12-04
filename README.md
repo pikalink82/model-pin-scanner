@@ -177,7 +177,19 @@ jobs:
             tests/*
 ```
 
-Inputs: `path` (default `.`), `fail-within-days` (default `30`), `warn-within-days` (`90`), `data-file`, `exclude` (one glob per line), `exclude-from` (a file of globs, as for `--exclude-from`), `all-files` (`false`), `python-version` (`3.12`, used only inside the action). Outputs: `at-risk`, `failing`, `report-json`. The Markdown report goes to the job summary, and each at-risk line gets a file annotation. A weekly schedule matters: a pin that was fine last month can cross the threshold without any code change.
+To also see pins in the Security tab, give the step an `id` and upload its SARIF report (the job needs `security-events: write`):
+
+```yaml
+      - id: pins
+        uses: pikalink82/model-pin-scanner@main
+      - if: always() && steps.pins.outputs.report-sarif
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps.pins.outputs.report-sarif }}
+          category: model-pin-scanner
+```
+
+Inputs: `path` (default `.`), `fail-within-days` (default `30`), `warn-within-days` (`90`), `data-file`, `exclude` (one glob per line), `exclude-from` (a file of globs, as for `--exclude-from`), `all-files` (`false`), `python-version` (`3.12`, used only inside the action). Outputs: `at-risk`, `failing`, `report-json`, `report-sarif`. The Markdown report goes to the job summary, and each at-risk line gets a file annotation. A weekly schedule matters: a pin that was fine last month can cross the threshold without any code change.
 
 ## The data file
 

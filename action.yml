@@ -41,6 +41,9 @@ outputs:
   report-json:
     description: Path to the JSON report.
     value: ${{ steps.scan.outputs.report-json }}
+  report-sarif:
+    description: Path to a SARIF 2.1.0 report, for github/codeql-action/upload-sarif.
+    value: ${{ steps.scan.outputs.report-sarif }}
 
 runs:
   using: composite
@@ -86,8 +89,10 @@ runs:
         mkdir -p "$report_dir"
         json="$report_dir/report.json"
         md="$report_dir/report.md"
+        sarif="$report_dir/report.sarif"
         set +e
         "$MPS_PYTHON" -m model_pin_scanner scan "${args[@]}" --format json --output "$json"
+        "$MPS_PYTHON" -m model_pin_scanner scan "${args[@]}" --format sarif --output "$sarif"
         "$MPS_PYTHON" -m model_pin_scanner scan "${args[@]}" --output "$md" --github-annotations
         status=$?
         set -e
@@ -96,6 +101,7 @@ runs:
           "$MPS_PYTHON" -c 'import json,sys; s=json.load(open(sys.argv[1]))["summary"]; print("at-risk=%d" % s["at_risk_references"]); print("failing=%d" % s["failing_references"])' "$json" >> "$GITHUB_OUTPUT"
           echo "report-json=$json" >> "$GITHUB_OUTPUT"
         fi
+        if [ -f "$sarif" ]; then echo "report-sarif=$sarif" >> "$GITHUB_OUTPUT"; fi
         if [ "$status" -eq 1 ]; then
           echo "::error::Pinned LLM models shut down within $MPS_FAIL_WITHIN days. See the job summary."
         fi

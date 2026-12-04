@@ -28,7 +28,7 @@ def test_action_metadata():
         "python-version",
     }  # fmt: skip
     assert ACTION["inputs"]["fail-within-days"]["default"] == "30"
-    assert set(ACTION["outputs"]) == {"at-risk", "failing", "report-json"}
+    assert set(ACTION["outputs"]) == {"at-risk", "failing", "report-json", "report-sarif"}
 
 
 def test_no_expression_interpolation_inside_scripts():
@@ -76,12 +76,19 @@ def test_scan_step_fails_on_sample_repo(tmp_path):
     assert "# Model pin scan" in summary
     assert outputs["failing"] != "0" and int(outputs["at-risk"]) >= int(outputs["failing"])
     assert json.loads(Path(outputs["report-json"]).read_text())["fail_within_days"] == 30
+    sarif = json.loads(Path(outputs["report-sarif"]).read_text())
+    assert any(r["level"] == "error" for r in sarif["runs"][0]["results"])
 
 
 def test_scan_step_passes_on_clean_repo(tmp_path):
     proc, summary, outputs = run_scan_step(tmp_path, MPS_PATH="clean_repo")
     assert proc.returncode == 0, proc.stderr
-    assert outputs == {"at-risk": "0", "failing": "0", "report-json": str(tmp_path / "model-pin-scanner/report.json")}
+    assert outputs == {
+        "at-risk": "0",
+        "failing": "0",
+        "report-json": str(tmp_path / "model-pin-scanner/report.json"),
+        "report-sarif": str(tmp_path / "model-pin-scanner/report.sarif"),
+    }
 
 
 def test_scan_step_passes_inputs_through(tmp_path):
