@@ -2,6 +2,8 @@ import json
 import subprocess
 import sys
 
+import pytest
+
 from conftest import FIXTURES
 from model_pin_scanner.cli import main
 
@@ -68,6 +70,29 @@ def test_data_command(capsys):
     assert main(["data", "--format", "json", "--today", "2026-11-21"]) == 0
     rows = json.loads(capsys.readouterr().out)
     assert rows[0]["days_remaining"] < 0
+
+
+def test_data_filters_by_provider(capsys):
+    assert main(["data", "--format", "json", "--provider", "anthropic", "--today", "2026-11-21"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows and {r["provider"] for r in rows} == {"anthropic"}
+    assert main(["data", "--format", "json", "--provider", "anthropic", "--provider", "google"]) == 0
+    assert {r["provider"] for r in json.loads(capsys.readouterr().out)} == {"anthropic", "google"}
+
+
+def test_data_filters_by_days_left(capsys):
+    assert main(["data", "--format", "json", "--within", "30", "--today", "2026-11-21"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows and all(0 < r["days_remaining"] <= 30 for r in rows)
+    assert "gpt-5-2025-08-07" in {r["id"] for r in rows}
+    assert main(["data", "--within", "0", "--today", "2026-11-21"]) == 0
+    assert capsys.readouterr().out.startswith("0 entries")
+
+
+def test_data_rejects_unknown_provider(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["data", "--provider", "acme"])
+    assert exc.value.code == 2
 
 
 def regress_args(*extra):

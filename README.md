@@ -46,6 +46,7 @@ model-pin-scanner scan . --fail-within 30 --format sarif --output pins.sarif
 model-pin-scanner scan . --exclude "tests/*" --exclude legacy --all-files
 model-pin-scanner scan . --data my-deprecations.yaml --today 2026-12-01
 model-pin-scanner data
+model-pin-scanner data --provider anthropic --within 60
 ```
 
 `scan` options:
@@ -193,7 +194,7 @@ Inputs: `path` (default `.`), `fail-within-days` (default `30`), `warn-within-da
 
 ## The data file
 
-`src/model_pin_scanner/data/deprecations.yaml` ships with the package. Each entry has `id`, `provider`, `shutdown_date`, `replacement` (or `null`), `source_url`, `verified`, and optional `verified_by`, `aliases` and `notes`. `model-pin-scanner data` validates it and prints the table. Pass `--data` to use your own file, for example to add internal or Azure-specific dates.
+`src/model_pin_scanner/data/deprecations.yaml` ships with the package. Each entry has `id`, `provider`, `shutdown_date`, `replacement` (or `null`), `source_url`, `verified`, and optional `verified_by`, `aliases` and `notes`. `model-pin-scanner data` validates it and prints the table. `--provider` (repeatable) narrows it to one provider, and `--within DAYS` to models that have not shut down yet but will within DAYS days. Pass `--data` to use your own file, for example to add internal or Azure-specific dates.
 
 ## Verified vs. unverified
 

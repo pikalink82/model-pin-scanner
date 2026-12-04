@@ -12,7 +12,7 @@ from pathlib import Path
 import yaml
 
 from . import __version__
-from .deprecations import DataFileError, load
+from .deprecations import PROVIDERS, DataFileError, load
 from .providers import MockProvider, Provider, ProviderError, from_env, guess_provider
 from .regress import (
     GoldenFileError,
@@ -105,6 +105,15 @@ def _parser() -> argparse.ArgumentParser:
     d.add_argument("--data", help="deprecations YAML file (default: the bundled one)")
     d.add_argument("--format", choices=["markdown", "json"], default="markdown")
     d.add_argument("--today", type=_date, help="pretend today is YYYY-MM-DD")
+    d.add_argument(
+        "--provider", action="append", choices=sorted(PROVIDERS), help="only list this provider (repeatable)"
+    )
+    d.add_argument(
+        "--within",
+        type=_non_negative,
+        metavar="DAYS",
+        help="only list models that shut down within DAYS days and have not shut down yet",
+    )
     return p
 
 
@@ -183,6 +192,10 @@ def cmd_data(args: argparse.Namespace) -> int:
     db = load(args.data)
     today = _today(args.today)
     rows = sorted(db.entries, key=lambda e: (e.shutdown_date, e.id))
+    if args.provider:
+        rows = [e for e in rows if e.provider in args.provider]
+    if args.within is not None:
+        rows = [e for e in rows if 0 < e.days_remaining(today) <= args.within]
     if args.format == "json":
         doc = [
             {
