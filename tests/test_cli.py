@@ -131,3 +131,28 @@ def test_scan_exclude_from_missing_file_is_usage_error(tmp_path, capsys):
     code = main(["scan", SAMPLE, "--exclude-from", str(tmp_path / "nope.txt")])
     assert code == 2
     assert "model-pin-scanner: error" in capsys.readouterr().err
+
+
+def test_scan_sarif(tmp_path):
+    out = tmp_path / "pins.sarif"
+    code = main(["scan", SAMPLE, "--today", "2026-11-21", "--fail-within", "30", "--format", "sarif", "-o", str(out)])
+    assert code == 1
+    doc = json.loads(out.read_text())
+    assert doc["version"] == "2.1.0"
+    run = doc["runs"][0]
+    assert run["tool"]["driver"]["name"] == "model-pin-scanner"
+    assert [r["id"] for r in run["tool"]["driver"]["rules"]] == ["pinned-model-shutdown"]
+    results = run["results"]
+    assert len(results) == 15
+    levels = [r["level"] for r in results]
+    assert levels.count("error") == 11 and levels.count("warning") == 4
+    loc = results[0]["locations"][0]["physicalLocation"]
+    assert "\\" not in loc["artifactLocation"]["uri"]
+    assert loc["region"]["startLine"] >= 1
+    assert loc["region"]["endColumn"] > loc["region"]["startColumn"]
+
+
+def test_scan_sarif_without_threshold_has_no_errors_until_shutdown(capsys):
+    assert main(["scan", SAMPLE, "--today", "2026-01-01", "--format", "sarif"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert all(r["level"] != "error" for r in doc["runs"][0]["results"])

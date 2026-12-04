@@ -42,6 +42,7 @@ python -m venv .venv
 model-pin-scanner scan .
 model-pin-scanner scan . --fail-within 30
 model-pin-scanner scan src --format json --output pin-report.json
+model-pin-scanner scan . --fail-within 30 --format sarif --output pins.sarif
 model-pin-scanner scan . --exclude "tests/*" --exclude legacy --all-files
 model-pin-scanner scan . --data my-deprecations.yaml --today 2026-12-01
 model-pin-scanner data
@@ -53,7 +54,7 @@ model-pin-scanner data
 | --- | --- |
 | `--fail-within DAYS` | Exit 1 if a pinned model shuts down within DAYS days or already has. Without it, `scan` only reports. |
 | `--warn-within DAYS` | Window for the WARNING status (default 90). |
-| `--format markdown\|json` | Output format (default Markdown). |
+| `--format markdown\|json\|sarif` | Output format (default Markdown). SARIF 2.1.0 is for GitHub code scanning. |
 | `--output FILE` | Write the report to FILE. |
 | `--data FILE` | Use your own deprecations file instead of the bundled one. |
 | `--exclude GLOB` | Skip matching paths (repeatable). Matches the path as reported or the path under the scan root. |
@@ -63,6 +64,8 @@ model-pin-scanner data
 | `--github-annotations` | Print `::error`/`::warning` lines to stderr for GitHub file annotations. |
 
 Exit codes: 0 fine, 1 threshold hit (or `regress --fail-on` triggered), 2 bad input (missing path, malformed data or golden file, missing API key).
+
+With `--format sarif`, findings inside the `--fail-within` window or already shut down are `error`, the warning window is `warning`, and the rest are `note`. Upload the file with `github/codeql-action/upload-sarif` to see the pins in the repo's Security tab.
 
 To silence one line, put `model-pin-scanner: ignore` on it. Where a trailing comment would break the line (JSON, a YAML block scalar), put `model-pin-scanner: ignore-next-line` alone in a comment on the line above instead.
 

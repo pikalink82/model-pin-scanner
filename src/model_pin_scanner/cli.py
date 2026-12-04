@@ -22,7 +22,7 @@ from .regress import (
     run_regression,
     should_fail,
 )
-from .report import build_report, to_github_annotations, to_json, to_markdown
+from .report import build_report, to_github_annotations, to_json, to_markdown, to_sarif
 from .scanner import scan
 
 EXIT_OK = 0
@@ -55,7 +55,7 @@ def _parser() -> argparse.ArgumentParser:
     s = sub.add_parser("scan", help="scan files for pinned model IDs and report shutdown risk")
     s.add_argument("path", nargs="?", default=".", help="directory or file to scan (default: .)")
     s.add_argument("--data", help="deprecations YAML file (default: the bundled one)")
-    s.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    s.add_argument("--format", choices=["markdown", "json", "sarif"], default="markdown")
     s.add_argument("--output", "-o", help="write the report here instead of stdout")
     s.add_argument(
         "--fail-within",
@@ -137,7 +137,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
     excludes = [*args.exclude, *_read_excludes(args.exclude_from)]
     result = scan(args.path, db, excludes=excludes, all_files=args.all_files, skip=skip)
     report = build_report(result, db, _today(args.today), args.fail_within, args.warn_within)
-    _emit(to_json(report) if args.format == "json" else to_markdown(report), args.output)
+    render = {"json": to_json, "sarif": to_sarif, "markdown": to_markdown}[args.format]
+    _emit(render(report), args.output)
     if args.github_annotations:
         sys.stderr.write(to_github_annotations(report))
     return EXIT_FAIL if report.failing else EXIT_OK

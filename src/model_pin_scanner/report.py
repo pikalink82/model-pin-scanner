@@ -1,4 +1,4 @@
-"""Turn scan matches into risk findings and render them as Markdown, JSON or annotations."""
+"""Turn scan matches into risk findings and render them as Markdown, JSON, SARIF or annotations."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass
 
+from . import __version__
 from .deprecations import DeprecationDB
 from .scanner import Match, ScanResult
 
@@ -230,3 +231,92 @@ def to_github_annotations(report: Report) -> str:
             f"title={_gh_escape_prop('Pinned model ' + f.match.model)}::{_gh_escape_data(msg)}"
         )
     return "\n".join(out) + ("\n" if out else "")
+
+
+SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
+SARIF_RULE_ID = "pinned-model-shutdown"
+
+
+def _sarif_level(f: Finding, failing: set[int]) -> str:
+    if id(f) in failing or f.status == SHUT_DOWN:
+        return "error"
+    if f.status == OK:
+        return "note"
+    return "warning"
+
+
+def to_sarif(report: Report) -> str:
+    """SARIF 2.1.0, for GitHub code scanning (upload with github/codeql-action/upload-sarif)."""
+    failing = {id(f) for f in report.failing}
+    results = []
+    for f in report.findings:
+        d = f.match.deprecation
+        assert d is not None
+        when = "has shut down" if f.days_remaining <= 0 else f"shuts down in {f.days_remaining} days"
+        msg = f"Pinned model {f.match.model} {when} ({d.shutdown_date.isoformat()})."
+        if d.replacement:
+            msg += f" Suggested replacement: {d.replacement}."
+        if not d.verified:
+            msg += f" Date not verified; see {d.source_url}"
+        results.append(
+            {
+                "ruleId": SARIF_RULE_ID,
+                "level": _sarif_level(f, failing),
+                "message": {"text": msg},
+                "locations": [
+                    {
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": f.match.path.replace("\\", "/")},
+                            "region": {
+                                "startLine": f.match.line,
+                                "startColumn": f.match.column,
+                                "endColumn": f.match.column + len(f.match.text),
+                            },
+                        }
+                    }
+                ],
+                "partialFingerprints": {"modelId/v1": f"{d.id}:{f.match.path}"},
+                "properties": {
+                    "model": f.match.model,
+                    "canonicalId": d.id,
+                    "status": f.status,
+                    "daysRemaining": f.days_remaining,
+                    "shutdownDate": d.shutdown_date.isoformat(),
+                    "replacement": d.replacement,
+                    "verified": d.verified,
+                },
+            }
+        )
+    doc = {
+        "$schema": SARIF_SCHEMA,
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "model-pin-scanner",
+                        "version": __version__,
+                        "informationUri": "https://github.com/pikalink82/model-pin-scanner",
+                        "rules": [
+                            {
+                                "id": SARIF_RULE_ID,
+                                "name": "PinnedModelShutdown",
+                                "shortDescription": {"text": "Pinned LLM model ID with a known shutdown date"},
+                                "fullDescription": {
+                                    "text": "The code pins a model snapshot or alias that its provider retires on a "
+                                    "published date. Calls fail once it shuts down."
+                                },
+                                "help": {
+                                    "text": "Move to the suggested replacement before the shutdown date, then run "
+                                    "`model-pin-scanner regress` to diff outputs."
+                                },
+                                "defaultConfiguration": {"level": "warning"},
+                            }
+                        ],
+                    }
+                },
+                "results": results,
+            }
+        ],
+    }
+    return json.dumps(doc, indent=2) + "\n"
